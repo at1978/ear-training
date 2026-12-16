@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>סולפז' – שירה מתווים</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#14161a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+  :root{--bg:#14161a;--card:#1e2127;--fg:#e8eaed;--mut:#9aa0a6;--ok:#4cd07d;--bad:#ef6a5e;--acc:#6aa9ff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,"Segoe UI",Arial,sans-serif;line-height:1.5}
+  .wrap{max-width:820px;margin:0 auto;padding:16px}
+  h1{font-size:22px;margin:8px 0 14px}
+  .card{background:var(--card);border-radius:12px;padding:16px;margin-bottom:14px}
+  button{background:var(--acc);color:#07101f;border:0;border-radius:8px;padding:10px 16px;font-size:15px;font-weight:600;cursor:pointer}
+  button.sec{background:#2d323b;color:var(--fg)}
+  button.sm{padding:5px 10px;font-size:13px}
+  button:disabled{opacity:.4;cursor:default}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+  select,input[type=number]{background:#2d323b;color:var(--fg);border:0;border-radius:6px;padding:7px;font-size:14px;max-width:100%}
+  input[type=number]{width:70px}
+  label{font-size:14px}
+  .chips label{background:#2d323b;border-radius:16px;padding:4px 10px;cursor:pointer;user-select:none}
+  .sub{color:var(--mut);text-align:center;font-size:14px;margin-bottom:8px}
+  .hint{font-size:13px;color:var(--mut)}
+  #staff svg{width:100%;height:auto;display:block;background:#f4f1ea;border-radius:8px;margin-bottom:10px;direction:ltr}
+  .note{color:#222}
+  .note .hl{fill:transparent}
+  .note.cur{color:#1c6fe0}
+  .note.cur .hl{fill:rgba(28,111,224,.15)}
+  .note.ok{color:#1f9d55}
+  .note.bad{color:#d6392b}
+  .hidenames .nname{display:none}
+  .live{font-size:40px;text-align:center;font-weight:700;min-height:52px}
+  .meter{position:relative;height:24px;background:#2d323b;border-radius:12px;margin:8px 0;direction:ltr;overflow:hidden}
+  .zone{position:absolute;left:25%;width:50%;top:0;bottom:0;background:rgba(76,208,125,.18)}
+  .center{position:absolute;left:50%;width:2px;top:0;bottom:0;background:var(--ok)}
+  .marker{position:absolute;top:2px;width:6px;height:20px;border-radius:3px;background:var(--fg);left:50%;transform:translateX(-50%);transition:left .05s}
+  .msg{text-align:center;font-size:18px;min-height:28px;margin-top:4px}
+  .ok{color:var(--ok)} .bad{color:var(--bad)}
+  .level{height:6px;background:#2d323b;border-radius:3px;overflow:hidden;direction:ltr}
+  .level i{display:block;height:100%;width:0;background:var(--acc)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  td,th{padding:6px 4px;text-align:right;border-bottom:1px solid #2d323b}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div style="font-size:13px"><a href="./" style="color:#6aa9ff;text-decoration:none">&rarr; תפריט</a></div>
+  <h1>🎼 סולפז' – שירה מתווים</h1>
+
+  <div class="card">
+    <div class="sub" id="info"></div>
+    <div id="staff"></div>
+    <div class="live" id="live">—</div>
+    <div class="meter"><div class="zone" id="zone"></div><div class="center"></div><div class="marker" id="marker"></div></div>
+    <div class="msg" id="msg"></div>
+    <div class="row" style="justify-content:center">
+      <button id="startBtn">▶ התחל</button>
+      <button id="stopBtn" class="sec">עצור</button>
+      <button id="newBtn" class="sec">תרגיל חדש</button>
+    </div>
+    <div class="row" style="justify-content:center">
+      <button id="tonicBtn" class="sec sm">נגן "דו"</button>
+      <button id="hearBtn" class="sec sm">השמע את התו הנוכחי</button>
+      <button id="nextBtn" class="sec sm">הבא / דלג ▶</button>
+      <button id="melodyBtn" class="sec sm">שמע את כל התרגיל</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>הגדרות</strong>
+    <div class="row">
+      <label>מצב:
+        <select id="mode">
+          <option value="wait">מחכה לך (הקצב לא נבדק) – להתחלה</option>
+          <option value="metro">במקצב עם מטרונום</option>
+        </select>
+      </label>
+      <label>קצב (BPM): <input type="number" id="bpm" min="30" max="140" value="60"></label>
+      <label>הפסקה אחרי פגיעה (במצב מחכה):
+        <select id="pause">
+          <option value="1500">1.5 שניות</option>
+          <option value="3000" selected>3 שניות</option>
+          <option value="5000">5 שניות</option>
+          <option value="0">ידני ("הבא")</option>
+        </select>
+      </label>
+    </div>
+    <div class="row">
+      <label>"דו" שלי (הצליל שתשמע):
+        <select id="tonic"></select>
+      </label>
+      <label>סובלנות:
+        <select id="tol">
+          <option value="50" selected>±50 סנטים (רגיל)</option>
+          <option value="35">±35 סנטים (מדויק)</option>
+          <option value="20">±20 סנטים (מקצועי)</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="octAny" checked> קבל כל אוקטבה</label>
+      <label><input type="checkbox" id="showNames" checked> הצג שמות תווים</label>
+    </div>
+    <div class="row">
+      <span class="hint">רמות:</span>
+      <button class="sec sm" data-p="1">1: דו–סול</button>
+      <button class="sec sm" data-p="2">2: דו מי סול</button>
+      <button class="sec sm" data-p="3">3: דו רה מי פה סול</button>
+      <button class="sec sm" data-p="4">4: סולם מז'ורי</button>
+      <button class="sec sm" data-p="5">5: כל התווים</button>
+    </div>
+    <div class="row chips" id="pcs"></div>
+    <div class="row">
+      <label>טווח:
+        <select id="range">
+          <option value="0-11" selected>דו עד סי (בלי דו גבוה)</option>
+          <option value="-5-11">מסול תחתון עד סי (בלי דו גבוה)</option>
+          <option value="0-12">דו עד דו גבוה</option>
+          <option value="-5-12">מסול תחתון עד דו גבוה</option>
+        </select>
+      </label>
+      <label>קצב כתוב:
+        <select id="rhythm">
+          <option value="q">רבעים בלבד</option>
+          <option value="qh">רבעים וחצאים</option>
+          <option value="e">גם שמיניות</option>
+        </select>
+      </label>
+      <label>תיבות בשורה:
+        <select id="measures"><option value="1">1</option><option value="2" selected>2</option></select>
+      </label>
+      <label>כתיב:
+        <select id="spell"><option value="sharp">דיאזים</option><option value="flat">במולים</option></select>
+      </label>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row"><strong>מיקרופון</strong><select id="micSel" style="display:none"></select></div>
+    <div class="level"><i id="lvl"></i></div>
+    <div class="hint" style="margin-top:6px">מומלץ אוזניות, במיוחד עם מטרונום, כדי שהמיקרופון לא ילקוט את הצלילים מהרמקולים. בגלל שאין חיווט אחר, הפס הכחול זז כשאתה שר.</div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <strong>סטטיסטיקה לפי תו (יחסית ל"דו")</strong>
+      <button class="sec sm" id="resetBtn">איפוס</button>
+    </div>
+    <table><thead><tr><th>תו</th><th>פגיעות</th><th>אחוז</th></tr></thead><tbody id="stats"></tbody></table>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const SOL=['דו','דו#','רה','רה#','מי','פה','פה#','סול','סול#','לה','לה#','סי'];
+const SOLF=['דו','רה♭','רה','מי♭','מי','פה','סול♭','סול','לה♭','לה','סי♭','סי'];
+const SHARP=[[0,0],[0,1],[1,0],[1,1],[2,0],[3,0],[3,1],[4,0],[4,1],[5,0],[5,1],[6,0]];
+const FLAT=[[0,0],[1,-1],[1,0],[2,-1],[2,0],[3,0],[4,-1],[4,0],[5,-1],[5,0],[6,-1],[6,0]];
+const RANGES={'0-11':[0,11],'-5-11':[-5,11],'0-12':[0,12],'-5-12':[-5,12]};
+const PRESETS={1:[0,7],2:[0,4,7],3:[0,2,4,5,7],4:[0,2,4,5,7,9,11],5:[0,1,2,3,4,5,6,7,8,9,10,11]};
+const mtof=m=>440*Math.pow(2,(m-69)/12);
+const mod12=x=>((x%12)+12)%12;
+
+let ctx,analyser,src,stream,buf,tickStarted=false;
+const S={notes:null,token:0,phase:'idle',cur:-1,hist:[],nodes:[],timer:null,t0:0,musicStart:0,bd:1};
+let stats={};
+try{stats=JSON.parse(localStorage.getItem('solfegeStats')||'{}')}catch(e){}
+const saveStats=()=>{try{localStorage.setItem('solfegeStats',JSON.stringify(stats))}catch(e){}};
+
+// ---------- UI setup ----------
+(function(){
+  const t=$('tonic');
+  for(let m=40;m<=64;m++){
+    const o=document.createElement('option');o.value=m;
+    o.textContent=SOL[mod12(m)]+(Math.floor(m/12)-1);
+    if(m===48)o.selected=true;
+    t.appendChild(o);
+  }
+  const pcs=$('pcs');
+  for(let pc=0;pc<12;pc++){
+    const l=document.createElement('label');
+    const black=[1,3,6,8,10].includes(pc);
+    l.innerHTML=`<input type="checkbox" value="${pc}"> ${black?SOL[pc]+'/'+SOLF[pc]:SOL[pc]}`;
+    pcs.appendChild(l);
+  }
+})();
+const tonicMidi=()=>+$('tonic').value;
+const pcName=pc=>$('spell').value==='flat'?SOLF[pc]:SOL[pc];
+function setPcs(arr){document.querySelectorAll('#pcs input').forEach(i=>i.checked=arr.includes(+i.value))}
+function msg(t,cls){const m=$('msg');m.textContent=t;m.className='msg'+(cls?' '+cls:'')}
+function updateInfo(){$('info').textContent='"דו" = '+SOL[mod12(tonicMidi())]+(Math.floor(tonicMidi()/12)-1)+'  ·  '+(S.notes?S.notes.length+' תווים':'')}
+
+// ---------- audio ----------
+async function ensureCtx(){
+  if(!ctx){
+    ctx=new (window.AudioContext||window.webkitAudioContext)();
+    analyser=ctx.createAnalyser();analyser.fftSize=4096;
+    buf=new Float32Array(analyser.fftSize);
+  }
+  await ctx.resume();
+}
+async function initMic(deviceId){
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  const audio={echoCancellation:false,noiseSuppression:false,autoGainControl:false};
+  if(deviceId)audio.deviceId={exact:deviceId};
+  stream=await navigator.mediaDevices.getUserMedia({audio});
+  if(src)src.disconnect();
+  src=ctx.createMediaStreamSource(stream);
+  src.connect(analyser);
+}
+async function ensureMic(){
+  try{
+    await ensureCtx();
+    if(!stream){
+      await initMic();
+      const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput');
+      const sel=$('micSel');sel.innerHTML='';
+      const cur=stream.getAudioTracks()[0].getSettings().deviceId;
+      devs.forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||('מיקרופון '+(i+1));if(d.deviceId===cur)o.selected=true;sel.appendChild(o)});
+      sel.style.display=devs.length>1?'':'none';
+    }
+    if(!tickStarted){tickStarted=true;setInterval(tick,40)}
+  }catch(e){msg('אין גישה למיקרופון: '+e.message,'bad')}
+}
+$('micSel').onchange=e=>initMic(e.target.value);
+
+function playTone(midi,dur=1.2){
+  return new Promise(res=>{
+    const f=mtof(midi),t=ctx.currentTime;
+    const g=ctx.createGain();g.connect(ctx.destination);
+    const rel=Math.min(.2,dur*.3);
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(.35,t+.03);
+    g.gain.setValueAtTime(.3,t+Math.max(.04,dur-rel));
+    g.gain.linearRampToValueAtTime(0,t+dur);
+    [['triangle',1],['sine',.6]].forEach(([type,a])=>{
+      const o=ctx.createOscillator();o.type=type;o.frequency.value=f;
+      const og=ctx.createGain();og.gain.value=a;o.connect(og);og.connect(g);
+      o.start(t);o.stop(t+dur+.05);
+    });
+    setTimeout(res,dur*1000);
+  });
+}
+function click(t,accent){
+  const o=ctx.createOscillator(),g=ctx.createGain();
+  o.type='square';o.frequency.value=accent?1600:1000;
+  g.gain.setValueAtTime(0,t);
+  g.gain.linearRampToValueAtTime(.18,t+.002);
+  g.gain.exponentialRampToValueAtTime(.001,t+.05);
+  o.connect(g);g.connect(ctx.destination);
+  o.start(t);o.stop(t+.06);
+  S.nodes.push(o);
+}
+function stopClicks(){S.nodes.forEach(o=>{try{o.stop()}catch(e){}});S.nodes=[]}
+
+// ---------- pitch detection (YIN) ----------
+function yin(b,sr){
+  const N=b.length,W=N>>1;
+  const tauMin=Math.max(2,Math.floor(sr/1000)),tauMax=Math.min(W-1,Math.floor(sr/70));
+  let s=0;for(let i=0;i<N;i++)s+=b[i]*b[i];
+  const rms=Math.sqrt(s/N);
+  if(rms<0.008)return{f:0,rms};
+  const cm=new Float32Array(tauMax+1);cm[0]=1;
+  let run=0;
+  for(let t=1;t<=tauMax;t++){
+    let sum=0;
+    for(let j=0;j<W;j++){const x=b[j]-b[j+t];sum+=x*x}
+    run+=sum;cm[t]=sum*t/run;
+  }
+  let tau=-1;
+  for(let t=tauMin;t<=tauMax;t++){
+    if(cm[t]<0.12){while(t+1<=tauMax&&cm[t+1]<cm[t])t++;tau=t;break}
+  }
+  if(tau<0)return{f:0,rms};
+  let bt=tau;
+  if(tau>1&&tau<tauMax){
+    const a=cm[tau-1],c=cm[tau+1],m=cm[tau],den=a-2*m+c;
+    if(den!==0)bt=tau+(a-c)/(2*den);
+  }
+  return{f:sr/bt,rms};
+}
+const median=a=>{const s=[...a].sort((x,y)=>x-y);return s[s.length>>1]};
+const target=n=>tonicMidi()+n.off;
+const tol=()=>+$('tol').value;
+function updateZone(){const z=$('zone');z.style.left=(50-tol()/2)+'%';z.style.width=tol()+'%'}
+function centsFrom(m,tg){
+  let d=m-tg;
+  if($('octAny').checked)d=((d+6)%12+12)%12-6;
+  return d*100;
+}
+
+// ---------- exercise generation ----------
+function genMeasure(rh){
+  const out=[];let rem=4;
+  while(rem>0){
+    const opts=[1];
+    if(rh!=='q'&&rem>=2)opts.push(2);
+    if(rh==='e')opts.push(0.5);
+    const c=opts[Math.floor(Math.random()*opts.length)];
+    if(c===0.5){out.push(.5,.5);rem-=1}else{out.push(c);rem-=c}
+  }
+  return out;
+}
+function pick(pool,prev){
+  let o=pool[Math.floor(Math.random()*pool.length)];
+  if(pool.length>1&&o===prev&&Math.random()<.7){
+    do{o=pool[Math.floor(Math.random()*pool.length)]}while(o===prev);
+  }
+  return o;
+}
+function gen(){
+  const sel=[...document.querySelectorAll('#pcs input:checked')].map(i=>+i.value);
+  const [lo,hi]=RANGES[$('range').value];
+  const pool=[];
+  for(let o=lo;o<=hi;o++)if(sel.includes(mod12(o)))pool.push(o);
+  if(!pool.length)return null;
+  const mpl=+$('measures').value,rh=$('rhythm').value,flat=$('spell').value==='flat';
+  const notes=[];let beat=0,prev=null,idx=0;
+  for(let L=0;L<2;L++){
+    for(let m=0;m<mpl;m++){
+      const durs=genMeasure(rh);let b=0;
+      durs.forEach(d=>{
+        const o=pick(pool,prev);prev=o;
+        const oct=Math.floor(o/12),pc=mod12(o);
+        const [st,acc]=(flat?FLAT:SHARP)[pc];
+        notes.push({idx:idx++,line:L,measure:m,bim:b,beat:beat+b,dur:d,off:o,pc,acc,step:st+7*oct,name:flat?SOLF[pc]:SOL[pc],samples:[],done:false,ok:undefined});
+        b+=d;
+      });
+      beat+=4;
+    }
+  }
+  return notes;
+}
+
+// ---------- rendering ----------
+const stepY=s=>98-(s-2)*6;
+function noteSVG(n,x){
+  const y=stepY(n.step);
+  let s=`<g class="note" id="nt${n.idx}">`;
+  s+=`<rect class="hl" x="${x-18}" y="24" width="36" height="140" rx="6"/>`;
+  for(let e=0;e>=n.step;e-=2){const ly=stepY(e);s+=`<line x1="${x-11}" x2="${x+11}" y1="${ly}" y2="${ly}" stroke="currentColor" stroke-width="1.3"/>`}
+  for(let e=12;e<=n.step;e+=2){const ly=stepY(e);s+=`<line x1="${x-11}" x2="${x+11}" y1="${ly}" y2="${ly}" stroke="currentColor" stroke-width="1.3"/>`}
+  if(n.acc!==0)s+=`<text x="${x-20}" y="${y+7}" font-size="22" fill="currentColor" font-family="'Segoe UI Symbol','Noto Music',serif">${n.acc>0?'♯':'♭'}</text>`;
+  const filled=n.dur<2;
+  s+=`<ellipse cx="${x}" cy="${y}" rx="6.8" ry="4.9" transform="rotate(-20 ${x} ${y})" fill="${filled?'currentColor':'none'}" stroke="currentColor" stroke-width="1.8"/>`;
+  const up=n.step<6;
+  if(up){
+    s+=`<line x1="${x+6.3}" x2="${x+6.3}" y1="${y-2}" y2="${y-42}" stroke="currentColor" stroke-width="1.6"/>`;
+    if(n.dur===0.5)s+=`<path d="M${x+6.3} ${y-42} q 12 8 7 24" fill="none" stroke="currentColor" stroke-width="2.2"/>`;
+  }else{
+    s+=`<line x1="${x-6.3}" x2="${x-6.3}" y1="${y+2}" y2="${y+42}" stroke="currentColor" stroke-width="1.6"/>`;
+    if(n.dur===0.5)s+=`<path d="M${x-6.3} ${y+42} q 12 -8 7 -24" fill="none" stroke="currentColor" stroke-width="2.2"/>`;
+  }
+  s+=`<text class="nname" x="${x}" y="152" font-size="15" text-anchor="middle" fill="currentColor" font-family="system-ui,Arial,sans-serif">${n.name}</text>`;
+  s+=`<text class="nres" id="nr${n.idx}" x="${x}" y="173" font-size="13" text-anchor="middle" fill="currentColor" font-family="system-ui,Arial,sans-serif"></text>`;
+  return s+'</g>';
+}
+function render(){
+  const mpl=+$('measures').value,SW=760,x0=100,MW=(SW-x0-14)/mpl;
+  let html='';
+  for(let L=0;L<2;L++){
+    let g=`<svg viewBox="0 0 ${SW} 185" xmlns="http://www.w3.org/2000/svg">`;
+    for(let i=0;i<5;i++)g+=`<line x1="10" x2="${SW-10}" y1="${50+12*i}" y2="${50+12*i}" stroke="#333" stroke-width="1"/>`;
+    g+=`<text x="14" y="94" font-size="64" fill="#222" font-family="'Segoe UI Symbol','Noto Music','Apple Symbols',serif">𝄞</text>`;
+    g+=`<text x="68" y="73" font-size="26" font-weight="700" fill="#222" text-anchor="middle" font-family="Georgia,serif">4</text>`;
+    g+=`<text x="68" y="97" font-size="26" font-weight="700" fill="#222" text-anchor="middle" font-family="Georgia,serif">4</text>`;
+    for(let m=1;m<=mpl;m++){
+      const bx=x0+m*MW-6;
+      g+=`<line x1="${bx}" x2="${bx}" y1="50" y2="98" stroke="#333" stroke-width="${m===mpl?3:1.3}"/>`;
+    }
+    S.notes.filter(n=>n.line===L).forEach(n=>{
+      const x=x0+n.measure*MW+20+(n.bim/4)*(MW-40);
+      g+=noteSVG(n,x);
+    });
+    html+=g+'</svg>';
+  }
+  $('staff').innerHTML=html;
+  $('staff').className=$('showNames').checked?'':'hidenames';
+  updateInfo();
+}
+function setCursor(i){
+  document.querySelectorAll('#staff .note.cur').forEach(e=>e.classList.remove('cur'));
+  S.cur=i;
+  if(i>=0){const g=$('nt'+i);if(g)g.classList.add('cur')}
+}
+function mark(i,ok,text){
+  const g=$('nt'+i);if(!g)return;
+  g.classList.remove('ok','bad');g.classList.add(ok?'ok':'bad');
+  $('nr'+i).textContent=text||'';
+  S.notes[i].ok=ok;
+}
+function resetMarks(){
+  document.querySelectorAll('#staff .note').forEach(e=>e.classList.remove('ok','bad','cur'));
+  document.querySelectorAll('#staff .nres').forEach(e=>e.textContent='');
+  S.notes.forEach(n=>{n.samples=[];n.done=false;n.ok=undefined});
+  S.cur=-1;
+}
+
+// ---------- stats ----------
+function rec(n,ok){
+  const k=String(n.pc);
+  stats[k]=stats[k]||{hit:0,total:0};
+  stats[k].total++;if(ok)stats[k].hit++;
+  saveStats();renderStats();
+}
+function renderStats(){
+  const tb=$('stats');tb.innerHTML='';
+  const keys=Object.keys(stats).filter(k=>stats[k].total>0).sort((a,b)=>a-b);
+  if(!keys.length){tb.innerHTML='<tr><td colspan="3" class="hint">עדיין אין נתונים</td></tr>';return}
+  keys.forEach(k=>{const s=stats[k];tb.innerHTML+=`<tr><td>${pcName(+k)}</td><td>${s.hit}/${s.total}</td><td>${Math.round(100*s.hit/s.total)}%</td></tr>`});
+}
+$('resetBtn').onclick=()=>{if(confirm('לאפס את הסטטיסטיקה?')){stats={};saveStats();renderStats()}};
+
+// ---------- control ----------
+function stop(){
+  S.token++;S.phase='idle';
+  clearTimeout(S.timer);stopClicks();
+  if(S.notes)setCursor(-1);
+  $('live').textContent='—';$('marker').style.left='50%';
+}
+function newExercise(){
+  stop();msg('');
+  const n=gen();
+  if(!n){S.notes=null;$('staff').innerHTML='<div class="hint">בחר לפחות תו אחד</div>';updateInfo();return}
+  S.notes=n;render();
+}
+function liveShow(m,cents){
+  const r=Math.round(m-tonicMidi());
+  $('live').textContent=(S.phase==='metro'||S.phase==='listen')?(SOL[mod12(r)]):'—';
+  const c=Math.max(-100,Math.min(100,cents));
+  $('marker').style.left=(50+c/2)+'%';
+  if(Math.abs(cents)<=tol())msg(`קרוב! ${cents>0?'+':''}${Math.round(cents)} סנטים`,'ok');
+  else{const st=Math.round(Math.abs(cents)/100);msg(`${cents>0?'גבוה':'נמוך'} מדי${st>=1?' ב-'+st+(st===1?' חצי טון':' חצאי טונים'):''}`,'bad')}
+}
+
+async function runExercise(){
+  await ensureMic();
+  if(!stream)return;
+  if(!S.notes){newExercise();if(!S.notes)return}
+  stop();resetMarks();
+  const id=++S.token;
+  S.phase='tonic';
+  msg('מקשיב ל"דו"...');
+  await playTone(tonicMidi(),1.5);
+  if(id!==S.token)return;
+  if($('mode').value==='wait'){
+    S.timer=setTimeout(()=>{if(id===S.token)beginNote(0)},350);
+  }else{
+    const bd=60/Math.max(30,Math.min(140,+$('bpm').value||60));
+    S.bd=bd;S.t0=ctx.currentTime+0.5;S.musicStart=S.t0+4*bd;
+    const last=S.notes[S.notes.length-1];
+    const total=Math.ceil(last.beat+last.dur);
+    for(let k=0;k<4+total;k++)click(S.t0+k*bd,k%4===0);
+    S.phase='metro';
+  }
+}
+function beginNote(i){
+  S.hist=[];setCursor(i);S.phase='listen';
+  $('live').textContent='—';
+  msg('שיר את התו המסומן');
+}
+function advance(){
+  const i=S.cur+1;
+  if(i>=S.notes.length)return finish();
+  beginNote(i);
+}
+function finish(){
+  S.phase='done';stopClicks();setCursor(-1);
+  $('live').textContent='—';$('marker').style.left='50%';
+  const ok=S.notes.filter(n=>n.ok).length;
+  msg(`סיימת: ${ok} מתוך ${S.notes.length} תווים נכונים`,ok===S.notes.length?'ok':'');
+}
+
+function tick(){
+  if(!analyser||!stream)return;
+  analyser.getFloatTimeDomainData(buf);
+  const r=yin(buf,ctx.sampleRate);
+  $('lvl').style.width=Math.min(100,r.rms*400)+'%';
+  if(S.phase==='listen')tickWait(r);
+  else if(S.phase==='metro')tickMetro(r);
+}
+function tickWait(r){
+  const n=S.notes[S.cur];
+  if(r.f<=0){S.hist.push(null);if(S.hist.length>12)S.hist.shift();$('live').textContent='—';return}
+  const m=69+12*Math.log2(r.f/440);
+  const cents=centsFrom(m,target(n));
+  S.hist.push({m,cents});if(S.hist.length>12)S.hist.shift();
+  liveShow(m,cents);
+  const last=S.hist.slice(-10);
+  if(last.length===10&&last.every(x=>x&&Math.abs(x.cents)<=tol())){
+    const cs=last.map(x=>x.cents);
+    if(Math.max(...cs)-Math.min(...cs)<tol()*1.2)onHit(n,median(cs));
+  }
+}
+function onHit(n,c){
+  S.phase='pause';
+  mark(n.idx,true,(c>0?'+':'')+Math.round(c));
+  rec(n,true);
+  msg(`פגעת! סטייה ${c>0?'+':''}${Math.round(c)} סנטים`,'ok');
+  const pause=+$('pause').value,id=S.token;
+  if(pause>0)S.timer=setTimeout(()=>{if(id===S.token)advance()},pause);
+  else msg(msg_text()+' — לחץ "הבא" כשאתה מוכן','ok');
+}
+function msg_text(){return $('msg').textContent}
+function tickMetro(r){
+  const t=ctx.currentTime;
+  if(t<S.t0)return;
+  if(t<S.musicStart){msg('מניין: '+(Math.floor((t-S.t0)/S.bd)+1));return}
+  const rel=(t-S.musicStart)/S.bd,notes=S.notes;
+  const cur=notes.findIndex(n=>rel>=n.beat&&rel<n.beat+n.dur);
+  if(cur>=0&&cur!==S.cur)setCursor(cur);
+  if(cur>=0&&r.f>0){
+    const m=69+12*Math.log2(r.f/440);
+    notes[cur].samples.push({rel,m});
+    liveShow(m,centsFrom(m,target(notes[cur])));
+  }else if(r.f<=0){$('live').textContent='—'}
+  for(const n of notes){if(!n.done&&rel>=n.beat+n.dur)finalize(n)}
+  if(notes.every(n=>n.done))finish();
+}
+function finalize(n){
+  n.done=true;
+  const lo=n.beat+0.3*n.dur,hi=n.beat+n.dur;
+  const ss=n.samples.filter(s=>s.rel>=lo&&s.rel<=hi);
+  const expected=0.7*n.dur*S.bd/0.04;
+  const need=Math.max(2,Math.floor(0.4*expected));
+  if(ss.length<need){mark(n.idx,false,'—');rec(n,false);return}
+  const c=median(ss.map(s=>centsFrom(s.m,target(n))));
+  const ok=Math.abs(c)<=tol();
+  mark(n.idx,ok,(c>0?'+':'')+Math.round(c));
+  rec(n,ok);
+}
+
+async function withPause(fn){
+  const prev=S.phase,id=S.token;
+  if(prev==='listen')S.phase='playing';
+  await fn();
+  if(id===S.token&&prev==='listen'){S.hist=[];S.phase='listen'}
+}
+$('tonicBtn').onclick=async()=>{await ensureCtx();withPause(()=>playTone(tonicMidi(),1.5))};
+$('hearBtn').onclick=async()=>{
+  await ensureCtx();
+  const n=S.notes&&S.notes[S.cur>=0?S.cur:0];
+  if(n)withPause(()=>playTone(target(n),1.2));
+};
+$('nextBtn').onclick=()=>{
+  if(S.phase==='listen'){
+    const n=S.notes[S.cur];mark(n.idx,false,'דילוג');rec(n,false);advance();
+  }else if(S.phase==='pause'){
+    clearTimeout(S.timer);advance();
+  }
+};
+$('melodyBtn').onclick=async()=>{
+  await ensureCtx();
+  if(!S.notes)return;
+  stop();resetMarks();
+  const id=++S.token;S.phase='playing';
+  const bd=60/Math.max(30,Math.min(140,+$('bpm').value||60));
+  msg('מנגן את התרגיל...');
+  await playTone(tonicMidi(),1.0);
+  for(const n of S.notes){
+    if(id!==S.token)return;
+    setCursor(n.idx);
+    await playTone(target(n),Math.max(.15,n.dur*bd*.95));
+  }
+  if(id===S.token){S.phase='idle';setCursor(-1);msg('')}
+};
+$('startBtn').onclick=runExercise;
+$('stopBtn').onclick=()=>{stop();msg('')};
+$('newBtn').onclick=newExercise;
+
+['range','rhythm','measures','spell'].forEach(id=>$(id).onchange=newExercise);
+$('pcs').onchange=newExercise;
+$('showNames').onchange=()=>{$('staff').className=$('showNames').checked?'':'hidenames'};
+$('tonic').onchange=updateInfo;
+$('tol').onchange=updateZone;
+updateZone();
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{
+  const p=+b.dataset.p;setPcs(PRESETS[p]);
+  if(p<=4&&!$('range').value.startsWith('-'))$('range').value='0-11';
+  newExercise();
+});
+
+setPcs(PRESETS[1]);
+renderStats();
+newExercise();
+</script>
+<script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})});
+}
+</script>
+</body>
+</html>

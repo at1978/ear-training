@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>אימון מרווחים</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#14161a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+  :root{--bg:#14161a;--card:#1e2127;--fg:#e8eaed;--mut:#9aa0a6;--ok:#4cd07d;--bad:#ef6a5e;--acc:#6aa9ff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,"Segoe UI",Arial,sans-serif;line-height:1.5}
+  .wrap{max-width:760px;margin:0 auto;padding:16px}
+  h1{font-size:22px;margin:8px 0 14px}
+  .card{background:var(--card);border-radius:12px;padding:16px;margin-bottom:14px}
+  button{background:var(--acc);color:#07101f;border:0;border-radius:8px;padding:10px 16px;font-size:15px;font-weight:600;cursor:pointer}
+  button.sec{background:#2d323b;color:var(--fg)}
+  button:disabled{opacity:.4;cursor:default}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+  select{background:#2d323b;color:var(--fg);border:0;border-radius:6px;padding:8px;font-size:14px;max-width:100%}
+  label{font-size:14px}
+  .chips label{background:#2d323b;border-radius:16px;padding:4px 10px;cursor:pointer;user-select:none}
+  .task{font-size:26px;font-weight:700;text-align:center;margin:6px 0}
+  .sub{color:var(--mut);text-align:center;font-size:14px}
+  .live{font-size:44px;text-align:center;font-weight:700;min-height:56px;direction:ltr}
+  .meter{position:relative;height:26px;background:#2d323b;border-radius:13px;margin:10px 0;direction:ltr;overflow:hidden}
+  .zone{position:absolute;left:25%;width:50%;top:0;bottom:0;background:rgba(76,208,125,.18)}
+  .center{position:absolute;left:50%;width:2px;top:0;bottom:0;background:var(--ok)}
+  .marker{position:absolute;top:3px;width:6px;height:20px;border-radius:3px;background:var(--fg);left:50%;transform:translateX(-50%);transition:left .05s}
+  .msg{text-align:center;font-size:18px;min-height:28px;margin-top:6px}
+  .ok{color:var(--ok)} .bad{color:var(--bad)}
+  .level{height:6px;background:#2d323b;border-radius:3px;overflow:hidden;direction:ltr}
+  .level i{display:block;height:100%;width:0;background:var(--acc)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  td,th{padding:6px 4px;text-align:right;border-bottom:1px solid #2d323b}
+  .note{font-size:13px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div style="font-size:13px"><a href="./" style="color:#6aa9ff;text-decoration:none">&rarr; תפריט</a></div>
+  <h1>🎵 אימון מרווחים בשירה</h1>
+
+  <div class="card">
+    <div class="row">
+      <button id="startBtn">התחל (הפעל מיקרופון)</button>
+      <select id="micSel" style="display:none"></select>
+    </div>
+    <div class="level"><i id="lvl"></i></div>
+    <div class="note" style="margin-top:6px">מומלץ אוזניות, כדי שהמיקרופון לא ילקוט את התו שהמחשב מנגן. אחרי שהפעלת, שיר ושים לב שהפס הכחול זז.</div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <label>טווח קול:
+        <select id="voice">
+          <option value="low">נמוך (גברי)</option>
+          <option value="mid">בינוני</option>
+          <option value="high">גבוה (נשי / ילדים)</option>
+        </select>
+      </label>
+      <label>כיוון:
+        <select id="dir">
+          <option value="up">עולה</option>
+          <option value="down">יורד</option>
+          <option value="both">שניהם</option>
+        </select>
+      </label>
+    </div>
+    <div class="row chips" id="intervals"></div>
+    <div class="row">
+      <label><input type="checkbox" id="octAny" checked> קבל כל אוקטבה (שיר באוקטבה אחרת נחשב נכון)</label>
+    </div>
+    <div class="row">
+      <label>הפסקה אחרי פגיעה:
+        <select id="pause">
+          <option value="3000">3 שניות</option>
+          <option value="6000" selected>6 שניות</option>
+          <option value="10000">10 שניות</option>
+          <option value="0">ידני (לחץ "הבא")</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="showRoot"> הצג את שם תו השורש</label>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="task" id="task">לחץ "התחל"</div>
+    <div class="sub" id="rootName"></div>
+    <div class="live" id="live">—</div>
+    <div class="meter"><div class="zone"></div><div class="center"></div><div class="marker" id="marker"></div></div>
+    <div class="msg" id="msg"></div>
+    <div class="row" style="justify-content:center">
+      <button id="replayBtn" class="sec" disabled>נגן שורש שוב</button>
+      <button id="revealBtn" class="sec" disabled>השמע את התו המטרה</button>
+      <button id="nextBtn" disabled>הבא ▶</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <strong>סטטיסטיקה</strong>
+      <button class="sec" id="resetBtn" style="padding:4px 10px;font-size:13px">איפוס</button>
+    </div>
+    <table><thead><tr><th>מרווח</th><th>פגיעות</th><th>אחוז</th></tr></thead><tbody id="stats"></tbody></table>
+  </div>
+</div>
+
+<script>
+const NOTE_NAMES=['דו','דו#','רה','רה#','מי','פה','פה#','סול','סול#','לה','לה#','סי'];
+const INTERVALS=[[1,'שנייה קטנה'],[2,'שנייה גדולה'],[3,'טרצה קטנה'],[4,'טרצה גדולה'],[5,'קוורטה'],[6,'טריטון'],[7,'קוינטה'],[8,'סקסטה קטנה'],[9,'סקסטה גדולה'],[10,'ספטימה קטנה'],[11,'ספטימה גדולה'],[12,'אוקטבה']];
+const VOICES={low:[45,64],mid:[50,69],high:[57,76]};
+const $=id=>document.getElementById(id);
+const mtof=m=>440*Math.pow(2,(m-69)/12);
+const noteName=m=>{const r=Math.round(m);return NOTE_NAMES[((r%12)+12)%12]+Math.floor(r/12-1)};
+
+let ctx,analyser,src,stream,buf;
+let round=null,phase='idle',hist=[],roundId=0,timers=[];
+let stats={};
+try{stats=JSON.parse(localStorage.getItem('intervalStats')||'{}')}catch(e){}
+const saveStats=()=>{try{localStorage.setItem('intervalStats',JSON.stringify(stats))}catch(e){}};
+
+// interval chips
+const chips=$('intervals');
+INTERVALS.forEach(([n,name])=>{
+  const l=document.createElement('label');
+  l.innerHTML=`<input type="checkbox" value="${n}" ${[5,7,12].includes(n)?'checked':''}> ${name}`;
+  chips.appendChild(l);
+});
+const selectedIntervals=()=>[...chips.querySelectorAll('input:checked')].map(i=>+i.value);
+
+function playTone(midi,dur=1.4){
+  return new Promise(res=>{
+    const f=mtof(midi),t=ctx.currentTime;
+    const g=ctx.createGain();g.connect(ctx.destination);
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(.35,t+.04);
+    g.gain.setValueAtTime(.3,t+dur-.25);
+    g.gain.linearRampToValueAtTime(0,t+dur);
+    [['triangle',1],['sine',.6]].forEach(([type,a])=>{
+      const o=ctx.createOscillator();o.type=type;o.frequency.value=f;
+      const og=ctx.createGain();og.gain.value=a;o.connect(og);og.connect(g);
+      o.start(t);o.stop(t+dur+.05);
+    });
+    setTimeout(res,dur*1000);
+  });
+}
+
+// YIN pitch detection
+function yin(b,sr){
+  const N=b.length,W=N>>1;
+  const tauMin=Math.max(2,Math.floor(sr/1000)),tauMax=Math.min(W-1,Math.floor(sr/70));
+  let s=0;for(let i=0;i<N;i++)s+=b[i]*b[i];
+  const rms=Math.sqrt(s/N);
+  if(rms<0.008)return{f:0,rms};
+  const cm=new Float32Array(tauMax+1);cm[0]=1;
+  let run=0;
+  for(let t=1;t<=tauMax;t++){
+    let sum=0;
+    for(let j=0;j<W;j++){const x=b[j]-b[j+t];sum+=x*x}
+    run+=sum;cm[t]=sum*t/run;
+  }
+  let tau=-1;
+  for(let t=tauMin;t<=tauMax;t++){
+    if(cm[t]<0.12){while(t+1<=tauMax&&cm[t+1]<cm[t])t++;tau=t;break}
+  }
+  if(tau<0)return{f:0,rms};
+  let bt=tau;
+  if(tau>1&&tau<tauMax){
+    const a=cm[tau-1],c=cm[tau+1],m=cm[tau],den=a-2*m+c;
+    if(den!==0)bt=tau+(a-c)/(2*den);
+  }
+  return{f:sr/bt,rms};
+}
+
+async function initMic(deviceId){
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  const audio={echoCancellation:false,noiseSuppression:false,autoGainControl:false};
+  if(deviceId)audio.deviceId={exact:deviceId};
+  stream=await navigator.mediaDevices.getUserMedia({audio});
+  if(src)src.disconnect();
+  src=ctx.createMediaStreamSource(stream);
+  src.connect(analyser);
+}
+
+async function start(){
+  try{
+    if(!ctx){
+      ctx=new (window.AudioContext||window.webkitAudioContext)();
+      analyser=ctx.createAnalyser();analyser.fftSize=4096;
+      buf=new Float32Array(analyser.fftSize);
+    }
+    await ctx.resume();
+    await initMic();
+    const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput');
+    const sel=$('micSel');sel.innerHTML='';
+    const cur=stream.getAudioTracks()[0].getSettings().deviceId;
+    devs.forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||('מיקרופון '+(i+1));if(d.deviceId===cur)o.selected=true;sel.appendChild(o)});
+    sel.style.display=devs.length>1?'':'none';
+    $('startBtn').textContent='התחל סבב חדש';
+    ['replayBtn','revealBtn','nextBtn'].forEach(id=>$(id).disabled=false);
+    setInterval(tick,40);
+    nextRound();
+  }catch(e){
+    $('msg').className='msg bad';
+    $('msg').textContent='אין גישה למיקרופון: '+e.message;
+  }
+}
+$('startBtn').onclick=()=>{ if(!analyser||!stream)start(); else nextRound(); };
+$('micSel').onchange=e=>initMic(e.target.value);
+
+function clearTimers(){timers.forEach(clearTimeout);timers=[]}
+
+function key(r){return r.n+(r.dir>0?'u':'d')}
+function recordResult(r,hit){
+  const k=key(r);
+  stats[k]=stats[k]||{hit:0,total:0};
+  stats[k].total++;if(hit)stats[k].hit++;
+  saveStats();renderStats();
+}
+function renderStats(){
+  const tb=$('stats');tb.innerHTML='';
+  const keys=Object.keys(stats).filter(k=>stats[k].total>0).sort((a,b)=>parseInt(a)-parseInt(b)||a.localeCompare(b));
+  if(!keys.length){tb.innerHTML='<tr><td colspan="3" class="note">עדיין אין נתונים</td></tr>';return}
+  keys.forEach(k=>{
+    const n=parseInt(k),dir=k.endsWith('u')?'עולה':'יורד';
+    const name=INTERVALS.find(i=>i[0]===n)[1];
+    const s=stats[k];
+    tb.innerHTML+=`<tr><td>${name} ${dir}</td><td>${s.hit}/${s.total}</td><td>${Math.round(100*s.hit/s.total)}%</td></tr>`;
+  });
+}
+$('resetBtn').onclick=()=>{if(confirm('לאפס את הסטטיסטיקה?')){stats={};saveStats();renderStats()}};
+
+function pickRound(){
+  const ivs=selectedIntervals();
+  if(!ivs.length)return null;
+  const [lo,hi]=VOICES[$('voice').value];
+  const dsel=$('dir').value;
+  for(let tries=0;tries<200;tries++){
+    const n=ivs[Math.floor(Math.random()*ivs.length)];
+    const dir=dsel==='up'?1:dsel==='down'?-1:(Math.random()<.5?1:-1);
+    const root=lo+Math.floor(Math.random()*(hi-lo+1));
+    const target=root+dir*n;
+    if(target>=lo&&target<=hi)return{n,dir,root,target,revealed:false,done:false};
+  }
+  return null;
+}
+
+async function nextRound(){
+  clearTimers();
+  if(round&&!round.done)recordResult(round,false);
+  const r=pickRound();
+  if(!r){$('task').textContent='בחר לפחות מרווח אחד';return}
+  round=r;roundId++;
+  const name=INTERVALS.find(i=>i[0]===r.n)[1];
+  $('task').textContent=`שיר ${name} ${r.dir>0?'עולה ⬆':'יורד ⬇'}`;
+  $('rootName').textContent=$('showRoot').checked?('תו שורש: '+noteName(r.root)):'';
+  $('msg').textContent='';$('msg').className='msg';
+  await playRoot();
+}
+
+async function playRoot(){
+  const id=roundId;
+  phase='playing';hist=[];
+  $('msg').className='msg';$('msg').textContent='מקשיב לשורש...';
+  await playTone(round.root,1.4);
+  if(id!==roundId)return;
+  timers.push(setTimeout(()=>{
+    if(id!==roundId||round.done)return;
+    hist=[];phase='listening';
+    $('msg').textContent='עכשיו שיר את התו';
+  },350));
+}
+
+$('replayBtn').onclick=async()=>{if(!round)return;clearTimers();roundId++;await playRoot()};
+$('revealBtn').onclick=async()=>{
+  if(!round)return;
+  clearTimers();roundId++;const id=roundId;
+  round.revealed=true;phase='playing';hist=[];
+  $('msg').className='msg';$('msg').textContent='התו המטרה:';
+  await playTone(round.root,.9);
+  if(id!==roundId)return;
+  await playTone(round.target,1.4);
+  if(id!==roundId)return;
+  timers.push(setTimeout(()=>{if(id===roundId&&!round.done){hist=[];phase='listening';$('msg').textContent='עכשיו שיר אותו'}},350));
+};
+$('nextBtn').onclick=()=>nextRound();
+
+function median(a){const s=[...a].sort((x,y)=>x-y);return s[s.length>>1]}
+
+function tick(){
+  if(!analyser)return;
+  analyser.getFloatTimeDomainData(buf);
+  const {f,rms}=yin(buf,ctx.sampleRate);
+  $('lvl').style.width=Math.min(100,rms*400)+'%';
+  if(phase!=='listening'){ if(phase!=='hit'){ } return; }
+  if(f<=0){
+    hist.push(null);if(hist.length>12)hist.shift();
+    $('live').textContent='—';
+    return;
+  }
+  const m=69+12*Math.log2(f/440);
+  let diff=m-round.target;
+  if($('octAny').checked)diff=((diff+6)%12+12)%12-6;
+  const cents=diff*100;
+  hist.push({m,cents});if(hist.length>12)hist.shift();
+
+  $('live').textContent=noteName(m);
+  const c=Math.max(-100,Math.min(100,cents));
+  $('marker').style.left=(50+c/2)+'%';
+  const mm=$('msg');
+  if(Math.abs(cents)<=50){
+    mm.className='msg ok';mm.textContent=`קרוב! ${cents>0?'+':''}${Math.round(cents)} סנטים`;
+  }else{
+    const st=Math.round(Math.abs(diff));
+    mm.className='msg bad';
+    mm.textContent=`${diff>0?'גבוה':'נמוך'} מדי${st>=1?' ב-'+st+(st===1?' חצי טון':' חצאי טונים'):''}`;
+  }
+
+  const last=hist.slice(-10);
+  if(last.length===10&&last.every(x=>x&&Math.abs(x.cents)<=50)){
+    const cs=last.map(x=>x.cents);
+    if(Math.max(...cs)-Math.min(...cs)<60){
+      onHit(median(cs));
+    }
+  }
+}
+
+function onHit(cents){
+  phase='hit';round.done=true;
+  recordResult(round,!round.revealed);
+  const mm=$('msg');mm.className='msg ok';
+  mm.textContent=(round.revealed?'פגעת (אחרי שהשמעת את התו, לא נספר) ':'פגעת! ')+`סטייה ${cents>0?'+':''}${Math.round(cents)} סנטים`;
+  const pause=+$('pause').value;
+  if(pause>0){
+    const id=roundId;
+    timers.push(setTimeout(()=>{if(id===roundId)nextRound()},pause));
+  }else{
+    mm.textContent+=' — לחץ "הבא" כשאתה מוכן';
+  }
+}
+
+renderStats();
+</script>
+<script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})});
+}
+</script>
+</body>
+</html>
